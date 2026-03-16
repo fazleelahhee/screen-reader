@@ -1,0 +1,6 @@
+/target
+.env
+.shenv
+/models/
+*.wav
+*.pdf

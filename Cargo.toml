@@ -1,0 +1,17 @@
+[package]
+name = "screencapture"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rdev = "0.5"
+screenshots = "0.8"
+image = { version = "0.24", default-features = false, features = ["png"] }
+chrono = { version = "0.4", features = ["clock"] }
+dotenvy = "0.15"
+# WebSocket server to push Claude responses
+once_cell = "1.19"
+tungstenite = "0.23"
+# Audio recording for voice-to-text
+cpal = "0.15"
+hound = "3.5"

@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Screen Capture - Live</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --red: #f85149;
+    --green: #3fb950;
+    --yellow: #d29922;
+    --purple: #bc8cff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Top bar ──────────────────────────────────── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  header h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+
+  /* ── Tabs ──────────────────────────────────────── */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 3px;
+  }
+
+  .tab-btn {
+    padding: 6px 18px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+  }
+
+  .tab-btn.active {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 600;
+  }
+
+  .history-badge {
+    background: var(--border);
+    color: var(--text-dim);
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    margin-left: 4px;
+    font-weight: 700;
+  }
+
+  .tab-btn.active .history-badge {
+    background: rgba(13,17,23,0.3);
+    color: var(--bg);
+  }
+
+  .connection-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    color: var(--text-dim);
+  }
+
+  .connection-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--red);
+    transition: background 0.3s;
+  }
+
+  .connection-dot.connected { background: var(--green); }
+
+  /* ── Status indicator ─────────────────────────── */
+  #status-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  #status-bar.recording {
+    background: #1a0e0e;
+    border-bottom-color: var(--red);
+  }
+
+  #status-bar.processing {
+    background: #1a1600;
+    border-bottom-color: var(--yellow);
+  }
+
+  #status-bar.thinking {
+    background: #110e1a;
+    border-bottom-color: var(--purple);
+  }
+
+  .status-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+    flex-shrink: 0;
+    transition: all 0.3s;
+  }
+
+  .status-idle .status-icon { background: #21262d; }
+  .status-recording .status-icon { background: var(--red); animation: pulse 1.5s ease-in-out infinite; }
+  .status-processing .status-icon { background: var(--yellow); animation: spin 2s linear infinite; }
+  .status-thinking .status-icon { background: var(--purple); animation: pulse 1.2s ease-in-out infinite; }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.1); opacity: 0.8; }
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .status-text { font-size: 1.3rem; font-weight: 600; }
+  .status-hint { font-size: 1rem; color: var(--text-dim); }
+
+  /* ── Queue panel ───────────────────────────────── */
+  #queue-panel {
+    display: none;
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--border);
+    background: #111820;
+    flex-shrink: 0;
+  }
+
+  #queue-panel.visible { display: block; }
+
+  .queue-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .queue-title { font-size: 1.2rem; font-weight: 600; color: var(--accent); }
+
+  .queue-count {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin-left: 8px;
+  }
+
+  .queue-actions { display: flex; gap: 8px; }
+
+  .queue-btn {
+    padding: 8px 20px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .queue-btn:hover { background: var(--border); }
+
+  .queue-btn.primary {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .queue-btn.primary:hover { background: #79b8ff; }
+  .queue-btn.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .queue-btn.danger { color: var(--red); border-color: var(--red); }
+  .queue-btn.danger:hover { background: #2d1215; }
+
+  .queue-thumbnails {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 4px 0 12px;
+  }
+
+  .queue-thumb {
+    position: relative;
+    flex-shrink: 0;
+    width: 180px;
+    height: 110px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid var(--border);
+    transition: border-color 0.2s;
+    cursor: pointer;
+  }
+
+  .queue-thumb:hover { border-color: var(--accent); }
+  .queue-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+  .queue-thumb .remove-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(248, 81, 73, 0.9);
+    color: white;
+    border: none;
+    font-size: 14px;
+    line-height: 24px;
+    text-align: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .queue-thumb:hover .remove-btn { opacity: 1; }
+
+  .queue-thumb .thumb-label {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(0,0,0,0.7);
+    color: var(--text-dim);
+    font-size: 0.7rem;
+    padding: 3px 6px;
+    text-align: center;
+  }
+
+  .queue-prompt-row { display: flex; gap: 8px; margin-top: 4px; }
+
+  .queue-prompt-input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .queue-prompt-input:focus { border-color: var(--accent); }
+  .queue-prompt-input::placeholder { color: var(--text-dim); }
+
+  /* ── View containers ───────────────────────────── */
+  .view-container {
+    flex: 1;
+    overflow-y: auto;
+    display: none;
+  }
+
+  .view-container.active { display: flex; flex-direction: column; }
+
+  /* ── LIVE view: latest answer, big ─────────────── */
+  #live-view {
+    padding: 32px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #live-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    gap: 16px;
+    padding: 64px;
+    flex: 1;
+  }
+
+  #live-empty .icon { font-size: 4rem; opacity: 0.4; }
+  #live-empty .title { font-size: 1.8rem; font-weight: 600; }
+  #live-empty .hint { font-size: 1.2rem; text-align: center; line-height: 1.8; }
+
+  #live-content {
+    display: none;
+    width: 100%;
+    max-width: 960px;
+    flex: 1;
+  }
+
+  #live-content.visible { display: flex; flex-direction: column; gap: 16px; }
+
+  .live-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text-dim);
+    font-size: 0.95rem;
+  }
+
+  .live-label {
+    font-size: 1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 3px 12px;
+    border-radius: 6px;
+  }
+
+  .live-label.claude { background: rgba(88,166,255,0.15); color: var(--accent); }
+  .live-label.transcript { background: rgba(210,153,34,0.15); color: var(--yellow); }
+  .live-label.screenshot { background: rgba(63,185,80,0.15); color: var(--green); }
+
+  .live-body {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 36px;
+    font-size: 1.6rem;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .live-body code {
+    background: #0d1117;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+    font-size: 1.4rem;
+  }
+
+  .live-body pre {
+    background: #0d1117;
+    padding: 16px 20px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 12px 0;
+    font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+    font-size: 1.3rem;
+    line-height: 1.5;
+  }
+
+  /* ── HISTORY view ──────────────────────────────── */
+  #history-view {
+    padding: 24px 32px;
+    gap: 16px;
+  }
+
+  #history-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    gap: 12px;
+    padding: 64px;
+    flex: 1;
+  }
+
+  #history-empty .title { font-size: 1.4rem; font-weight: 600; }
+
+  .history-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    animation: fadeIn 0.25s ease;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  .history-item:hover { border-color: var(--accent); }
+
+  .history-item.expanded { border-color: var(--accent); }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .history-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .history-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 2px 10px;
+    border-radius: 4px;
+  }
+
+  .history-label.transcript { background: rgba(210,153,34,0.15); color: var(--yellow); }
+  .history-label.claude { background: rgba(88,166,255,0.15); color: var(--accent); }
+  .history-label.screenshot { background: rgba(63,185,80,0.15); color: var(--green); }
+
+  .history-time {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    margin-left: auto;
+  }
+
+  .history-number {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+
+  .history-preview {
+    margin-top: 10px;
+    font-size: 1.1rem;
+    line-height: 1.5;
+    color: var(--text-dim);
+    max-height: 3.3em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+
+  .history-item.expanded .history-preview {
+    max-height: none;
+    color: var(--text);
+    font-size: 1.3rem;
+    line-height: 1.6;
+  }
+
+  .history-item.expanded .history-preview code {
+    background: #0d1117;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+    font-size: 1.15rem;
+  }
+
+  .history-item.expanded .history-preview pre {
+    background: #0d1117;
+    padding: 14px 18px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 10px 0;
+    font-family: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+    font-size: 1.1rem;
+    line-height: 1.5;
+  }
+
+  .history-expand-hint {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    margin-top: 8px;
+    opacity: 0.6;
+  }
+
+  .history-item.expanded .history-expand-hint { display: none; }
+
+  /* ── Scrollbar ────────────────────────────────── */
+  .view-container::-webkit-scrollbar { width: 8px; }
+  .view-container::-webkit-scrollbar-track { background: transparent; }
+  .view-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .view-container::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+  .queue-thumbnails::-webkit-scrollbar { height: 6px; }
+  .queue-thumbnails::-webkit-scrollbar-track { background: transparent; }
+  .queue-thumbnails::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .kbd {
+    display: inline-block;
+    padding: 4px 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: monospace;
+    font-size: 1.1rem;
+  }
+
+  /* ── Interim transcript ─────────────────────── */
+  #interim-bar {
+    display: none;
+    padding: 12px 32px;
+    background: #111820;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    animation: fadeIn 0.2s ease;
+  }
+
+  #interim-bar.visible { display: flex; align-items: center; gap: 12px; }
+
+  .interim-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--yellow);
+    flex-shrink: 0;
+  }
+
+  .interim-text {
+    font-size: 1.2rem;
+    color: var(--text);
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Screen Capture</h1>
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-live" onclick="switchTab('live')">Live</button>
+      <button class="tab-btn" id="tab-history" onclick="switchTab('history')">History <span class="history-badge" id="history-count">0</span></button>
+    </div>
+  </div>
+  <div class="connection-badge">
+    <div class="connection-dot" id="conn-dot"></div>
+    <span id="conn-text">Disconnected</span>
+  </div>
+</header>
+
+<div id="status-bar" class="status-idle">
+  <div class="status-icon" id="status-icon">--</div>
+  <div>
+    <div class="status-text" id="status-text">Ready</div>
+    <div class="status-hint" id="status-hint">Press / to start recording</div>
+  </div>
+</div>
+
+<div id="interim-bar">
+  <span class="interim-label">Hearing:</span>
+  <span class="interim-text" id="interim-text"></span>
+</div>
+
+<div id="queue-panel">
+  <div class="queue-header">
+    <div>
+      <span class="queue-title">Queued Screenshots</span>
+      <span class="queue-count" id="queue-count">0</span>
+    </div>
+    <div class="queue-actions">
+      <button class="queue-btn danger" onclick="clearQueue()">Clear</button>
+      <button class="queue-btn primary" id="send-btn" onclick="sendQueued()">Send to Claude</button>
+    </div>
+  </div>
+  <div class="queue-thumbnails" id="queue-thumbnails"></div>
+  <div class="queue-prompt-row">
+    <input type="text" class="queue-prompt-input" id="queue-prompt"
+           placeholder="Optional: type a specific question about these screenshots...">
+    <button class="queue-btn primary" onclick="sendQueued()">Send</button>
+  </div>
+</div>
+
+<!-- LIVE VIEW: shows only the latest response -->
+<div id="live-view" class="view-container active">
+  <div id="live-empty">
+    <div class="icon">~</div>
+    <div class="title">Waiting for input</div>
+    <div class="hint">
+      <span class="kbd">Ctrl+8</span> screenshot + Claude &nbsp;&middot;&nbsp;
+      <span class="kbd">Ctrl+9</span> screenshot + queue<br>
+      <span class="kbd">/</span> start voice recording &middot; <span class="kbd">/</span> again to stop
+    </div>
+  </div>
+  <div id="live-content">
+    <div class="live-meta">
+      <span class="live-label" id="live-label"></span>
+      <span id="live-time"></span>
+    </div>
+    <div class="live-body" id="live-body"></div>
+  </div>
+</div>
+
+<!-- HISTORY VIEW: all messages, newest first -->
+<div id="history-view" class="view-container">
+  <div id="history-empty">
+    <div class="title">No history yet</div>
+  </div>
+  <div id="history-list"></div>
+</div>
+
+<script>
+const WS_URL = 'ws://127.0.0.1:9001';
+
+const connDot = document.getElementById('conn-dot');
+const connText = document.getElementById('conn-text');
+const statusBar = document.getElementById('status-bar');
+const statusIcon = document.getElementById('status-icon');
+const statusText = document.getElementById('status-text');
+const statusHint = document.getElementById('status-hint');
+
+const tabLive = document.getElementById('tab-live');
+const tabHistory = document.getElementById('tab-history');
+const liveView = document.getElementById('live-view');
+const historyView = document.getElementById('history-view');
+const liveEmpty = document.getElementById('live-empty');
+const liveContent = document.getElementById('live-content');
+const liveLabel = document.getElementById('live-label');
+const liveTime = document.getElementById('live-time');
+const liveBody = document.getElementById('live-body');
+const historyList = document.getElementById('history-list');
+const historyEmpty = document.getElementById('history-empty');
+const historyCount = document.getElementById('history-count');
+const queuePanel = document.getElementById('queue-panel');
+const queueThumbnails = document.getElementById('queue-thumbnails');
+const queueCount = document.getElementById('queue-count');
+const queuePrompt = document.getElementById('queue-prompt');
+const sendBtn = document.getElementById('send-btn');
+
+let ws;
+let reconnectTimer;
+let queuedFiles = [];
+let allMessages = []; // {type, label, body, time, rawBody}
+let currentTab = 'live';
+let streamBuffer = '';  // accumulates streamed lines
+let isStreaming = false;
+
+// ── Tabs ──────────────────────────────────────────
+
+function switchTab(tab) {
+  currentTab = tab;
+  tabLive.classList.toggle('active', tab === 'live');
+  tabHistory.classList.toggle('active', tab === 'history');
+  liveView.classList.toggle('active', tab === 'live');
+  historyView.classList.toggle('active', tab === 'history');
+}
+
+// ── WebSocket ─────────────────────────────────────
+
+function connect() {
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => {
+    connDot.classList.add('connected');
+    connText.textContent = 'Connected';
+    clearTimeout(reconnectTimer);
+    loadQueue();
+  };
+
+  ws.onclose = () => {
+    connDot.classList.remove('connected');
+    connText.textContent = 'Disconnected';
+    reconnectTimer = setTimeout(connect, 2000);
+  };
+
+  ws.onerror = () => { ws.close(); };
+
+  ws.onmessage = (e) => {
+    const data = e.data;
+
+    if (data === '[STATUS:RECORDING]') { setStatus('recording', 'Recording...', 'Listening -- press / to stop'); return; }
+    if (data === '[STATUS:PROCESSING]') { setStatus('processing', 'Transcribing...', 'Whisper is processing audio'); return; }
+    if (data === '[STATUS:THINKING]') { clearInterimTranscript(); setStatus('thinking', 'Claude is thinking...', 'Waiting for response'); return; }
+    if (data === '[STATUS:IDLE]') { clearInterimTranscript(); setStatus('idle', 'Ready', 'Press / to start recording'); return; }
+
+    if (data.startsWith('[TRANSCRIPT_INTERIM]')) {
+      const text = data.substring('[TRANSCRIPT_INTERIM]'.length);
+      showInterimTranscript(text);
+      return;
+    }
+    if (data === 'connected') return;
+
+    if (data.startsWith('[QUEUED:')) { addToQueue(data.slice(8, -1)); return; }
+    if (data.startsWith('[REMOVED:')) { removeFromQueue(data.slice(9, -1)); return; }
+    if (data === '[CLEARED]') { clearQueueUI(); return; }
+
+    if (data.startsWith('[Transcript]: ')) {
+      addMessage('transcript', 'You said', data.substring('[Transcript]: '.length));
+      return;
+    }
+
+    // Streaming: show Claude response line-by-line as it arrives
+    if (data.startsWith('[STREAM]')) {
+      const line = data.substring('[STREAM]'.length);
+      if (!isStreaming) {
+        isStreaming = true;
+        streamBuffer = line;
+        // Show immediately in live view
+        showStreamingLive(streamBuffer);
+      } else {
+        streamBuffer += '\n' + line;
+        showStreamingLive(streamBuffer);
+      }
+      return;
+    }
+
+    // End of stream: commit the full response to history
+    if (data.startsWith('[DONE]')) {
+      const fullText = data.substring('[DONE]'.length);
+      isStreaming = false;
+      streamBuffer = '';
+      addMessage('claude', 'Claude', fullText);
+      return;
+    }
+
+    addMessage('claude', 'Claude', data);
+  };
+}
+
+function setStatus(state, text, hint) {
+  statusBar.className = state;
+  statusText.textContent = text;
+  statusHint.textContent = hint;
+  const icons = { idle: '--', recording: '||', processing: '**', thinking: '...' };
+  statusIcon.textContent = icons[state] || '--';
+}
+
+// ── Messages ──────────────────────────────────────
+
+function addMessage(type, label, body) {
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const entry = { type, label, body, time, id: allMessages.length + 1 };
+  allMessages.push(entry);
+
+  // Update live view with latest
+  updateLiveView(entry);
+
+  // Prepend to history
+  addToHistory(entry);
+
+  // Update counter
+  historyCount.textContent = allMessages.length;
+
+  // Auto-switch to live if on live tab
+  if (currentTab === 'live') {
+    liveView.scrollTop = 0;
+  }
+}
+
+function showStreamingLive(text) {
+  liveEmpty.style.display = 'none';
+  liveContent.classList.add('visible');
+
+  liveLabel.className = 'live-label claude';
+  liveLabel.textContent = 'Claude (streaming...)';
+  liveTime.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  liveBody.innerHTML = formatBody(text);
+  // Auto-scroll to bottom as new content arrives
+  liveBody.scrollTop = liveBody.scrollHeight;
+}
+
+function updateLiveView(entry) {
+  liveEmpty.style.display = 'none';
+  liveContent.classList.add('visible');
+
+  liveLabel.className = 'live-label ' + entry.type;
+  liveLabel.textContent = entry.label;
+  liveTime.textContent = entry.time;
+  liveBody.innerHTML = formatBody(entry.body);
+  liveBody.scrollTop = 0;
+}
+
+function addToHistory(entry) {
+  historyEmpty.style.display = 'none';
+
+  const item = document.createElement('div');
+  item.className = 'history-item';
+
+  const previewText = entry.body.length > 200 ? entry.body.substring(0, 200) + '...' : entry.body;
+
+  item.innerHTML = `
+    <div class="history-header">
+      <span class="history-number">#${entry.id}</span>
+      <span class="history-label ${entry.type}">${entry.label}</span>
+      <span class="history-time">${entry.time}</span>
+    </div>
+    <div class="history-preview">${escapeHtml(previewText)}</div>
+    <div class="history-expand-hint">Click to expand</div>
+  `;
+
+  item.addEventListener('click', () => {
+    const isExpanded = item.classList.contains('expanded');
+    // Collapse all
+    historyList.querySelectorAll('.history-item.expanded').forEach(el => {
+      el.classList.remove('expanded');
+      const original = allMessages[parseInt(el.dataset.idx)];
+      const short = original.body.length > 200 ? original.body.substring(0, 200) + '...' : original.body;
+      el.querySelector('.history-preview').innerHTML = escapeHtml(short);
+    });
+    if (!isExpanded) {
+      item.classList.add('expanded');
+      item.querySelector('.history-preview').innerHTML = formatBody(entry.body);
+    }
+  });
+
+  item.dataset.idx = allMessages.length - 1;
+
+  // Prepend (newest first)
+  historyList.insertBefore(item, historyList.firstChild);
+}
+
+function formatBody(body) {
+  let html = escapeHtml(body);
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+  html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+  return html;
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// ── Queue management ──────────────────────────────
+
+function loadQueue() {
+  fetch('/api/queued')
+    .then(r => r.json())
+    .then(files => {
+      queuedFiles = [];
+      queueThumbnails.innerHTML = '';
+      files.forEach(f => addToQueue(f));
+    })
+    .catch(() => {});
+}
+
+function addToQueue(filename) {
+  if (queuedFiles.includes(filename)) return;
+  queuedFiles.push(filename);
+  updateQueueUI();
+
+  const thumb = document.createElement('div');
+  thumb.className = 'queue-thumb';
+  thumb.dataset.filename = filename;
+
+  thumb.innerHTML = `
+    <img src="/screenshots/${filename}" alt="${filename}">
+    <button class="remove-btn" onclick="event.stopPropagation(); removeQueued('${filename}')">&times;</button>
+    <div class="thumb-label">#${queuedFiles.length}</div>
+  `;
+
+  thumb.addEventListener('click', () => {
+    window.open('/screenshots/' + filename, '_blank');
+  });
+
+  queueThumbnails.appendChild(thumb);
+}
+
+function removeFromQueue(filename) {
+  queuedFiles = queuedFiles.filter(f => f !== filename);
+  const thumb = queueThumbnails.querySelector(`[data-filename="${filename}"]`);
+  if (thumb) thumb.remove();
+  queueThumbnails.querySelectorAll('.thumb-label').forEach((el, i) => {
+    el.textContent = '#' + (i + 1);
+  });
+  updateQueueUI();
+}
+
+function clearQueueUI() {
+  queuedFiles = [];
+  queueThumbnails.innerHTML = '';
+  updateQueueUI();
+}
+
+function updateQueueUI() {
+  queueCount.textContent = queuedFiles.length;
+  queuePanel.classList.toggle('visible', queuedFiles.length > 0);
+}
+
+// ── API calls ─────────────────────────────────────
+
+function sendQueued() {
+  if (queuedFiles.length === 0) return;
+  sendBtn.disabled = true;
+  const prompt = queuePrompt.value.trim();
+
+  fetch('/api/send-queued', { method: 'POST', body: prompt })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        queuePrompt.value = '';
+        if (data.count > 1) {
+          addMessage('screenshot', 'Sent', data.count + ' screenshots sent to Claude');
+        }
+      }
+    })
+    .catch(err => console.error('Send failed:', err))
+    .finally(() => { sendBtn.disabled = false; });
+}
+
+function removeQueued(filename) {
+  fetch('/api/remove-queued/' + filename, { method: 'POST' })
+    .catch(err => console.error('Remove failed:', err));
+}
+
+function clearQueue() {
+  fetch('/api/clear-queued', { method: 'POST' })
+    .catch(err => console.error('Clear failed:', err));
+}
+
+// ── Interim transcript ────────────────────────────
+
+const interimBar = document.getElementById('interim-bar');
+const interimText = document.getElementById('interim-text');
+
+function showInterimTranscript(text) {
+  interimText.textContent = text;
+  interimBar.classList.add('visible');
+}
+
+function clearInterimTranscript() {
+  interimBar.classList.remove('visible');
+  interimText.textContent = '';
+}
+
+queuePrompt.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendQueued();
+  }
+});
+
+connect();
+</script>
+</body>
+</html>
